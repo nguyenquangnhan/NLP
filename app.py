@@ -10,7 +10,12 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from phobert_predictor import PhoBERTSentimentPredictor, resolve_model_dir, HAS_PYVI
+from phobert_predictor import (
+    PhoBERTSentimentPredictor,
+    resolve_model_dir,
+    preprocess_for_phobert,
+    HAS_PYVI,
+)
 from video_sentiment_scorer import VideoSentimentScorer
 from transcript_summarizer import (
     extract_video_id,
@@ -23,17 +28,17 @@ from strategy_engine import ContentStrategyEngine
 from llm_client import resolve_api_credentials
 
 # ==============================================================================
-# CẤU HÌNH TRANG STREAMLIT
+# CẤU HÌNH TRANG STREAMLIT — TUBEINSIGHT AI DESIGN SYSTEM
 # ==============================================================================
 st.set_page_config(
-    page_title="YouTube NLP Studio | PhoBERT V3 + RAG + Model 4 V2",
-    page_icon="🎬",
+    page_title="TubeInsight AI | PhoBERT V3 + RAG + Model 4 V2",
+    page_icon="✨",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 # ==============================================================================
-# MODERN STUDIO CSS (Plus Jakarta Sans + Clean Cards + Pill Tabs)
+# TUBEINSIGHT AI CSS (Sky-Blue Pastel #f0f7ff + Rounded-3xl Cards + Cyan Gradient)
 # ==============================================================================
 st.markdown("""
 <style>
@@ -43,305 +48,394 @@ st.markdown("""
         font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
-    /* Giảm khoảng trống thừa trên cùng */
-    .block-container {
-        padding-top: 1.5rem !important;
-        padding-bottom: 3rem !important;
-        max-width: 1380px;
+    .stApp {
+        background-color: #f0f7ff;
     }
 
-    /* Sidebar gọn & sang */
+    .block-container {
+        padding-top: 1.25rem !important;
+        padding-bottom: 3rem !important;
+        max-width: 1400px;
+    }
+
+    /* Sidebar trắng sạch viền sky-100 */
     section[data-testid="stSidebar"] {
         background-color: #ffffff;
-        border-right: 1px solid #e2e8f0;
+        border-right: 1px solid #e0f2fe;
     }
     section[data-testid="stSidebar"] .block-container {
-        padding-top: 1.2rem !important;
+        padding-top: 1.1rem !important;
     }
 
-    /* Hero Banner */
-    .hero-banner {
-        background: linear-gradient(125deg, #0f172a 0%, #1e293b 55%, #1e3a8a 100%);
-        border-radius: 18px;
-        padding: 1.65rem 2rem;
-        color: #f8fafc;
-        margin-bottom: 1.4rem;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.35);
+    /* Top Brand & Pipeline Header Card */
+    .ti-header {
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(12px);
+        border: 1px solid #e0f2fe;
+        border-radius: 24px;
+        padding: 1.15rem 1.5rem;
+        margin-bottom: 1.25rem;
+        box-shadow: 0 4px 20px -6px rgba(14, 165, 233, 0.12);
     }
-    .hero-banner::after {
-        content: "";
-        position: absolute;
-        top: -40px; right: -40px;
-        width: 240px; height: 240px;
-        background: radial-gradient(circle, rgba(239,68,68,0.28) 0%, rgba(37,99,235,0.0) 70%);
-        pointer-events: none;
-    }
-    .hero-top {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 0.45rem;
-    }
-    .yt-badge {
-        background: #ef4444;
-        color: #ffffff;
-        font-size: 0.72rem;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        padding: 0.22rem 0.6rem;
-        border-radius: 999px;
-        text-transform: uppercase;
-    }
-    .hero-title {
-        margin: 0;
-        font-size: 1.72rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        color: #ffffff;
-        line-height: 1.25;
-    }
-    .hero-sub {
-        margin: 0.35rem 0 0.9rem 0;
-        color: #cbd5e1;
-        font-size: 0.94rem;
-    }
-    .pill-row {
+    .ti-header-top {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+    .ti-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+    }
+    .ti-logo {
+        width: 44px; height: 44px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #38bdf8 0%, #06b6d4 100%);
+        color: #ffffff;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.35rem;
+        box-shadow: 0 6px 14px -4px rgba(14, 165, 233, 0.45);
+    }
+    .ti-title {
+        margin: 0;
+        font-size: 1.4rem;
+        font-weight: 800;
+        background: linear-gradient(90deg, #0369a1, #0891b2);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        display: inline-block;
+    }
+    .ti-badge {
+        display: inline-block;
+        margin-left: 0.5rem;
+        padding: 0.18rem 0.62rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: #e0f2fe;
+        color: #0369a1;
+        border: 1px solid #bae6fd;
+        border-radius: 999px;
+        vertical-align: middle;
+    }
+    .ti-sub {
+        margin: 0.15rem 0 0 0;
+        font-size: 0.82rem;
+        color: #64748b;
+    }
+    .ti-pipeline {
+        margin-top: 0.9rem;
+        padding-top: 0.8rem;
+        border-top: 1px solid #e0f2fe;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
         gap: 0.5rem;
     }
-    .status-pill {
-        background: rgba(255, 255, 255, 0.10);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        backdrop-filter: blur(6px);
-        color: #f1f5f9;
-        font-size: 0.78rem;
+    .ti-steps {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+    }
+    .pipe-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.3rem 0.72rem;
+        border-radius: 12px;
+        font-size: 0.75rem;
         font-weight: 600;
-        padding: 0.28rem 0.72rem;
+    }
+    .pipe-done {
+        background: #e0f2fe;
+        color: #075985;
+        border: 1px solid #bae6fd;
+    }
+    .pipe-idle {
+        background: #f1f5f9;
+        color: #64748b;
+        border: 1px solid #e2e8f0;
+    }
+    .pipe-arrow { color: #7dd3fc; font-weight: 700; }
+    .ti-stat-pill {
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+        padding: 0.26rem 0.7rem;
         border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
     }
 
-    /* Card hệ thống */
-    .studio-card {
+    /* Rounded-3xl White Cards */
+    .ti-card {
         background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
+        border: 1px solid #e0f2fe;
+        border-radius: 24px;
+        padding: 1.25rem 1.35rem;
+        box-shadow: 0 2px 10px rgba(14, 165, 233, 0.05);
+        margin-bottom: 1rem;
+    }
+    .ti-card-sky {
+        background: linear-gradient(135deg, #e0f2fe 0%, #ecfeff 100%);
+        border: 1px solid #bae6fd;
+        border-radius: 24px;
         padding: 1.15rem 1.25rem;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-        margin-bottom: 0.9rem;
+        margin-bottom: 1rem;
     }
+    .ti-mini-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.65rem;
+        margin-top: 0.7rem;
+    }
+    .ti-mini-box {
+        background: rgba(255, 255, 255, 0.88);
+        border: 1px solid #e0f2fe;
+        border-radius: 16px;
+        padding: 0.7rem 0.85rem;
+    }
+    .ti-mini-label { font-size: 0.72rem; color: #64748b; font-weight: 600; }
+    .ti-mini-val { font-size: 1.15rem; font-weight: 800; color: #0369a1; margin-top: 0.15rem; }
 
-    /* KPI Strip */
-    .kpi-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        padding: 1rem 1.15rem;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
-        height: 100%;
-    }
-    .kpi-label {
-        font-size: 0.78rem;
-        font-weight: 600;
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        margin-bottom: 0.35rem;
-    }
-    .kpi-value {
-        font-size: 1.55rem;
-        font-weight: 800;
-        color: #0f172a;
-        line-height: 1.15;
-    }
-    .kpi-sub {
-        font-size: 0.8rem;
-        color: #64748b;
-        margin-top: 0.25rem;
-    }
-    .kpi-pos { border-top: 3px solid #10b981; }
-    .kpi-neg { border-top: 3px solid #ef4444; }
-    .kpi-neu { border-top: 3px solid #6366f1; }
-    .kpi-score { border-top: 3px solid #2563eb; }
-
-    /* Verdict Box */
+    /* Verdict Banner */
     .verdict-box {
-        padding: 1.2rem 1.3rem;
-        border-radius: 14px;
+        padding: 1rem 1.25rem;
+        border-radius: 20px;
         border: 1.5px solid;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 1rem;
-        margin-bottom: 0.9rem;
+        gap: 0.8rem;
+        margin-bottom: 1rem;
     }
-    .verdict-pos { background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%); border-color: #34d399; color: #065f46; }
-    .verdict-neg { background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%); border-color: #f87171; color: #991b1b; }
-    .verdict-mix { background: linear-gradient(135deg, #fffbeb 0%, #fefce8 100%); border-color: #fbbf24; color: #92400e; }
-    .verdict-title { font-size: 1.25rem; font-weight: 800; margin: 0; }
-    .verdict-meta { font-size: 0.88rem; opacity: 0.9; margin-top: 0.2rem; }
-    .verdict-badge {
-        font-size: 1.45rem;
+    .verdict-pos { background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 100%); border-color: #38bdf8; color: #075985; }
+    .verdict-neg { background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%); border-color: #fb7185; color: #9f1239; }
+    .verdict-mix { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border-color: #fbbf24; color: #92400e; }
+    .verdict-title { font-size: 1.12rem; font-weight: 800; margin: 0; }
+    .verdict-sub { font-size: 0.82rem; opacity: 0.9; margin-top: 0.15rem; }
+    .verdict-score {
+        font-size: 1.35rem;
         font-weight: 800;
-        padding: 0.45rem 0.9rem;
-        border-radius: 12px;
-        background: rgba(255,255,255,0.75);
-        white-space: nowrap;
+        padding: 0.35rem 0.85rem;
+        border-radius: 14px;
+        background: rgba(255,255,255,0.8);
     }
 
-    /* Meta chips */
-    .meta-row {
+    /* WordCloud Pills */
+    .wc-wrap {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.45rem;
-        margin-top: 0.7rem;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 1rem;
+        background: #f0f9ff;
+        border: 1px solid #e0f2fe;
+        border-radius: 18px;
     }
-    .meta-chip {
-        background: #f1f5f9;
-        color: #334155;
-        border: 1px solid #e2e8f0;
-        font-size: 0.8rem;
-        font-weight: 600;
-        padding: 0.28rem 0.68rem;
-        border-radius: 8px;
+    .wc-pill {
+        border-radius: 999px;
+        font-weight: 700;
+        border: 1px solid;
+        display: inline-block;
     }
+    .wc-pos { background: #ffffff; color: #0369a1; border-color: #bae6fd; }
+    .wc-neg { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+    .wc-lg { font-size: 0.95rem; padding: 0.42rem 0.95rem; }
+    .wc-md { font-size: 0.84rem; padding: 0.34rem 0.82rem; }
+    .wc-sm { font-size: 0.76rem; padding: 0.26rem 0.7rem; }
 
-    /* Comment Cards */
-    .comment-card {
-        padding: 0.85rem 1rem;
-        border-radius: 12px;
-        margin-bottom: 0.65rem;
-        border: 1px solid #e2e8f0;
-        border-left: 4px solid;
-        background-color: #ffffff;
-        color: #1e293b;
-        font-size: 0.92rem;
-        line-height: 1.5;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    /* Processed Comment Card (Raw + NLP Normalized) */
+    .cmt-card {
+        padding: 0.9rem 1.05rem;
+        border-radius: 18px;
+        background: #f8fbff;
+        border: 1px solid #e0f2fe;
+        margin-bottom: 0.7rem;
     }
-    .card-pos { border-left-color: #10b981; }
-    .card-neg { border-left-color: #ef4444; }
-    .cmt-meta {
+    .cmt-top {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 0.35rem;
-        font-size: 0.78rem;
-        font-weight: 700;
+        gap: 0.5rem;
+        margin-bottom: 0.4rem;
     }
-    .like-pill-pos { background: #ecfdf5; color: #047857; padding: 0.15rem 0.55rem; border-radius: 999px; }
-    .like-pill-neg { background: #fef2f2; color: #b91c1c; padding: 0.15rem 0.55rem; border-radius: 999px; }
+    .s-badge {
+        display: inline-block;
+        padding: 0.16rem 0.58rem;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        border: 1px solid;
+    }
+    .s-pos { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .s-neg { background: #ffe4e6; color: #be123c; border-color: #fecdd3; }
+    .s-neu { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+    .cmt-raw { font-size: 0.9rem; color: #1e293b; line-height: 1.5; margin: 0; }
+    .cmt-norm {
+        margin-top: 0.45rem;
+        padding: 0.38rem 0.65rem;
+        background: #ffffff;
+        border: 1px solid #e0f2fe;
+        border-radius: 10px;
+        font-size: 0.77rem;
+        color: #475569;
+    }
+    .cmt-norm b { color: #0284c7; }
+
+    /* Praise & Complaint Dual Cards (Tab 2) */
+    .praise-box {
+        background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 55%);
+        border: 1px solid #a7f3d0;
+        border-radius: 24px;
+        padding: 1.2rem 1.3rem;
+        height: 100%;
+    }
+    .complaint-box {
+        background: linear-gradient(180deg, #fff1f2 0%, #ffffff 55%);
+        border: 1px solid #fecdd3;
+        border-radius: 24px;
+        padding: 1.2rem 1.3rem;
+        height: 100%;
+    }
+    .inner-quote {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 0.8rem 0.95rem;
+        margin-bottom: 0.65rem;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        color: #334155;
+    }
+    .inner-quote-pos { border: 1px solid #d1fae5; }
+    .inner-quote-neg { border: 1px solid #ffe4e6; }
 
     /* Strategy Action Cards (Model 4 V2) */
     .strat-card {
         background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
+        border: 1px solid #e0f2fe;
+        border-radius: 20px;
         padding: 1rem 1.15rem;
         margin-bottom: 0.8rem;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+        box-shadow: 0 2px 6px rgba(14, 165, 233, 0.04);
     }
     .strat-rec {
-        border: 1.5px solid #2563eb;
-        background: linear-gradient(180deg, #eff6ff 0%, #ffffff 42%);
+        border: 1.5px solid #0ea5e9;
+        background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 50%);
     }
-    .strat-header {
+    .strat-head {
         display: flex;
         justify-content: space-between;
         align-items: flex-start;
-        gap: 0.6rem;
-        margin-bottom: 0.55rem;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
     }
-    .strat-name { font-weight: 700; font-size: 0.95rem; color: #0f172a; }
-    .badge-rec {
-        background: #2563eb;
+    .strat-name { font-weight: 700; font-size: 0.92rem; color: #0f172a; }
+    .b-rec {
+        background: linear-gradient(90deg, #0ea5e9, #06b6d4);
         color: #ffffff;
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         font-weight: 700;
         padding: 0.2rem 0.6rem;
         border-radius: 999px;
         white-space: nowrap;
     }
-    .badge-low {
+    .b-low {
         background: #f1f5f9;
         color: #64748b;
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         font-weight: 600;
         padding: 0.2rem 0.6rem;
         border-radius: 999px;
         white-space: nowrap;
     }
     .bar-track {
-        width: 100%;
-        height: 8px;
-        background: #e2e8f0;
+        width: 100%; height: 8px;
+        background: #e0f2fe;
         border-radius: 999px;
         overflow: hidden;
-        margin: 0.45rem 0;
+        margin: 0.4rem 0;
     }
-    .bar-fill-rec { height: 100%; background: linear-gradient(90deg, #2563eb, #6366f1); border-radius: 999px; }
-    .bar-fill-low { height: 100%; background: #94a3b8; border-radius: 999px; }
-    .strat-nums { font-size: 0.8rem; color: #475569; display: flex; justify-content: space-between; }
+    .bar-rec { height: 100%; background: linear-gradient(90deg, #0ea5e9, #06b6d4); border-radius: 999px; }
+    .bar-low { height: 100%; background: #94a3b8; border-radius: 999px; }
+    .strat-nums { font-size: 0.78rem; color: #475569; display: flex; justify-content: space-between; }
 
-    /* Feature Cards trên trang chờ */
-    .feat-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        padding: 1.15rem;
-        height: 100%;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
-    }
-    .feat-icon {
-        width: 38px; height: 38px;
-        border-radius: 10px;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 1.2rem;
-        margin-bottom: 0.65rem;
-    }
-    .feat-title { font-size: 0.96rem; font-weight: 700; color: #0f172a; margin-bottom: 0.3rem; }
-    .feat-desc { font-size: 0.84rem; color: #475569; line-height: 1.5; margin: 0; }
-
-    /* Pill-style Streamlit Tabs */
+    /* Streamlit Tabs styled like TubeInsight AI */
     .stTabs [data-baseweb="tab-list"] {
         gap: 0.45rem;
-        background: #f1f5f9;
-        padding: 0.35rem;
-        border-radius: 12px;
-        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        padding: 0.4rem;
+        border-radius: 18px;
+        border: 1px solid #e0f2fe;
+        box-shadow: 0 2px 8px rgba(14, 165, 233, 0.05);
     }
     .stTabs [data-baseweb="tab"] {
-        border-radius: 9px !important;
-        padding: 0.5rem 1rem !important;
+        border-radius: 13px !important;
+        padding: 0.55rem 1rem !important;
         font-weight: 600 !important;
-        font-size: 0.88rem !important;
+        font-size: 0.85rem !important;
         color: #475569 !important;
         background: transparent !important;
         border: none !important;
     }
     .stTabs [aria-selected="true"] {
-        background: #ffffff !important;
-        color: #0f172a !important;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08) !important;
+        background: linear-gradient(90deg, #0ea5e9, #06b6d4) !important;
+        color: #ffffff !important;
+        box-shadow: 0 3px 10px -2px rgba(14, 165, 233, 0.4) !important;
     }
     .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
-    /* Summary container */
-    .summary-box {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        padding: 1.35rem 1.5rem;
+    /* RAG Chat Header */
+    .rag-head {
+        background: linear-gradient(90deg, #f0f9ff 0%, #ecfeff 100%);
+        border: 1px solid #bae6fd;
+        border-radius: 18px;
+        padding: 0.85rem 1.15rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.85rem;
+    }
+    .rag-meta-tag {
+        display: inline-block;
+        background: #e0f2fe;
+        color: #0369a1;
+        border: 1px solid #bae6fd;
+        border-radius: 8px;
+        padding: 0.16rem 0.55rem;
+        font-size: 0.72rem;
+        font-family: monospace;
+        margin-bottom: 0.4rem;
+    }
+
+    /* Timeline Summary box */
+    .timeline-box {
+        border-left: 3px solid #7dd3fc;
+        padding-left: 1.1rem;
+        margin-left: 0.4rem;
         line-height: 1.65;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+
+    /* Meta Chips */
+    .chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.65rem; }
+    .meta-chip {
+        background: #f0f9ff;
+        color: #0369a1;
+        border: 1px solid #bae6fd;
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 0.24rem 0.65rem;
+        border-radius: 10px;
     }
 </style>
 """, unsafe_allow_html=True)
 
 # ==============================================================================
-# CACHE TẢI MODEL PHOBERT, STRATEGY ENGINE & KHO DỮ LIỆU DEMO
+# CACHE TẢI MODEL PHOBERT V3 (TỰ TẢI TỪ HUGGING FACE), MODEL 4 V2 & DATA
 # ==============================================================================
 @st.cache_resource(show_spinner="⏳ Đang nạp mô hình PhoBERT V3 (lần đầu sẽ tự tải từ Hugging Face ~540MB)...")
 def load_phobert_model():
@@ -377,7 +471,7 @@ def load_phobert_model():
 
 @st.cache_resource(show_spinner=False)
 def load_strategy_engine():
-    return ContentStrategyEngine(top_n_keywords=5)
+    return ContentStrategyEngine(top_n_keywords=8)
 
 
 @st.cache_data(show_spinner="⏳ Đang nạp kho dữ liệu Demo...")
@@ -440,17 +534,16 @@ df_videos, df_comments, df_transcripts = load_demo_datasets()
 offline_transcript_vids = set(df_transcripts["video_id"].unique()) if not df_transcripts.empty else set()
 env_prov, env_key, env_model = resolve_api_credentials()
 
-m4_ver = (strategy_engine.bundle or {}).get("version", "v1").upper()
-m4_name = (strategy_engine.bundle or {}).get("model_name", "N/A")
+m4_ver = (strategy_engine.bundle or {}).get("version", "v2").upper()
+m4_name = (strategy_engine.bundle or {}).get("model_name", "linsvm_cal")
 
 with st.sidebar:
-    st.markdown("### 🎬 YouTube NLP Studio")
-    st.caption("Cấu hình nguồn video & tham số phân tích")
+    st.markdown("### ✨ TubeInsight AI")
+    st.caption("Chọn video từ kho Demo hoặc dán Link YouTube bất kỳ")
 
-    # Nguồn video đưa lên đầu cho thao tác nhanh
     mode = st.radio(
         "Nguồn dữ liệu:",
-        ["📂 Kho Video Demo", "🔗 Dán Link YouTube (Live)"],
+        ["📂 Kho Video Demo", "🔗 Link YouTube Live"],
         index=0,
         horizontal=True,
     )
@@ -481,7 +574,7 @@ with st.sidebar:
         avail = avail.sort_values(by=["has_sub", "n_cmt"], ascending=[False, False]).head(100)
         if not avail.empty:
             options = {
-                f"{'🎬 ' if r['has_sub'] else ''}[{r['topic']}] {str(r['title'])[:52]} ({int(r['n_cmt'])} cmt)": r["video_id"]
+                f"{'🎬 ' if r['has_sub'] else ''}[{r['topic']}] {str(r['title'])[:50]} ({int(r['n_cmt'])} cmt)": r["video_id"]
                 for _, r in avail.iterrows()
             }
             sel_label = st.selectbox("Chọn Video:", list(options.keys()))
@@ -493,52 +586,31 @@ with st.sidebar:
         live_url = st.text_input("Dán Link YouTube:", placeholder="https://www.youtube.com/watch?v=...")
         max_live_comments = st.slider("Số bình luận tối đa:", 20, 300, 80, 20)
 
-    run_btn = st.button("🚀 Phân tích Video ngay", type="primary", use_container_width=True)
+    run_btn = st.button("🔍 Phân tích AI ngay", type="primary", use_container_width=True)
 
     st.divider()
 
     with st.expander("⚙️ Tham số & API Key", expanded=False):
-        tau = st.slider("Ngưỡng phán đoán Video (τ)", 0.05, 0.40, 0.15, 0.05, help="S_video > τ → Tích cực | S_video < -τ → Tiêu cực")
+        tau = st.slider("Ngưỡng phán đoán Video (τ)", 0.05, 0.40, 0.15, 0.05)
         if env_key:
-            st.caption(f"🟢 Đã nạp API từ `.env`: `{env_prov.upper()} • {env_model}`")
+            st.caption(f"🟢 API từ `.env`: `{env_prov.upper()} • {env_model}`")
         gemini_key = st.text_input(
             "Ghi đè API Key (tùy chọn):",
             value="",
             type="password",
-            help="Để trống sẽ tự dùng key trong Demo/.env. Hỗ trợ Groq, Gemini, OpenAI.",
+            help="Hỗ trợ Gemini, Groq (miễn phí), OpenAI.",
         )
 
-    with st.expander("🖥️ Trạng thái Mô hình", expanded=True):
+    with st.expander("🖥️ Trạng thái Pipeline", expanded=True):
         if predictor:
-            st.markdown(f"✅ **Model 1 (PhoBERT V3)**  \n`{str(predictor.device).upper()}` · `pyvi: {'Bật' if HAS_PYVI else 'Tắt'}` · `neg_alpha={predictor.neg_alpha}`")
+            st.markdown(f"✅ **PhoBERT V3** (`{str(predictor.device).upper()}` · `neg_alpha={predictor.neg_alpha}`)")
         else:
-            st.error("❌ Chưa tìm thấy PhoBERT trong `Demo/model/`")
-
+            st.error("❌ Chưa nạp được PhoBERT V3")
         if strategy_engine.bundle:
-            st.markdown(f"✅ **Model 4 ({m4_ver} • {m4_name})**  \n4 nhãn chiến lược · `strategy_model.joblib`")
+            st.markdown(f"✅ **Model 4 {m4_ver}** (`{m4_name}` · 4 nhãn)")
         else:
-            st.warning("⚠️ Chưa nạp được `strategy_model.joblib`")
+            st.warning("⚠️ Chưa nạp được Model 4")
 
-# ==============================================================================
-# HERO BANNER
-# ==============================================================================
-llm_badge = f"{env_prov.upper()} ({env_model})" if env_key else "Chưa cấu hình API Key"
-st.markdown(f"""
-<div class="hero-banner">
-    <div class="hero-top">
-        <span class="yt-badge">YouTube NLP Studio</span>
-    </div>
-    <h1 class="hero-title">Phân tích Dư luận, Tóm tắt & Chiến lược Nội dung YouTube</h1>
-    <p class="hero-sub">Nền tảng tích hợp 4 module NLP tiếng Việt: Cảm xúc bình luận, Tóm tắt theo mốc thời gian, Hỏi đáp RAG & Đề xuất chiến lược sáng tạo.</p>
-    <div class="pill-row">
-        <span class="status-pill">🤖 Model 1: PhoBERT V3</span>
-        <span class="status-pill">📝 Module 2: Summarizer</span>
-        <span class="status-pill">💬 Module 3: Dual-Retrieval RAG</span>
-        <span class="status-pill">🎯 Model 4 {m4_ver}: {m4_name}</span>
-        <span class="status-pill">⚡ LLM: {html.escape(llm_badge)}</span>
-    </div>
-</div>
-""", unsafe_allow_html=True)
 
 # ==============================================================================
 # CHẠY PIPELINE KHI BẤM NÚT
@@ -575,7 +647,7 @@ if run_btn:
                     target_comments_df = fetch_live_comments(live_url, max_comments=max_live_comments)
 
         if target_vid and not target_comments_df.empty:
-            progress = st.progress(0, text="🤖 PhoBERT V3 đang phân tích cảm xúc bình luận...")
+            progress = st.progress(0, text="🤖 Bước 2/4: PhoBERT V3 đang phân tích cảm xúc bình luận...")
             texts = target_comments_df["text_normalized"].fillna("").astype(str).tolist()
             preds = predictor.predict_batch(
                 texts,
@@ -590,7 +662,7 @@ if run_btn:
 
             score_res = VideoSentimentScorer(tau=tau).calculate_score(target_comments_df)
 
-            with st.spinner("📝 Module 2 đang xử lý phụ đề & tóm tắt video..."):
+            with st.spinner("📝 Bước 3/4: Đang xử lý phụ đề & tóm tắt nội dung video..."):
                 if target_vid in offline_transcript_vids:
                     sub_df = df_transcripts[df_transcripts["video_id"] == target_vid].sort_values("seg_idx")
                     tr_list = [{"start": r["start"], "text": r["text"]} for _, r in sub_df.iterrows()]
@@ -613,16 +685,17 @@ if run_btn:
                         fallback_comments=texts[:10],
                     )
 
-            content_for_m4 = summary_res.get("formatted_transcript") or (
-                str(video_meta.get("title", "")) + ". " + str(video_meta.get("description", ""))[:1500]
-            )
-            strategy_res = strategy_engine.generate_recommendations(
-                target_comments_df,
-                video_summary=summary_res.get("summary", ""),
-                api_key=gemini_key,
-                content_text=content_for_m4,
-                score_res=score_res,
-            )
+            with st.spinner("🎯 Bước 4/4: Model 4 V2 đang phân tích chiến lược nội dung..."):
+                content_for_m4 = summary_res.get("formatted_transcript") or (
+                    str(video_meta.get("title", "")) + ". " + str(video_meta.get("description", ""))[:1500]
+                )
+                strategy_res = strategy_engine.generate_recommendations(
+                    target_comments_df,
+                    video_summary=summary_res.get("summary", ""),
+                    api_key=gemini_key,
+                    content_text=content_for_m4,
+                    score_res=score_res,
+                )
 
             st.session_state["analysis"] = {
                 "video_id": target_vid,
@@ -636,11 +709,46 @@ if run_btn:
         else:
             st.warning("⚠️ Không có bình luận nào để phân tích.")
 
+
 # ==============================================================================
-# HIỂN THỊ KẾT QUẢ PHÂN TÍCH
+# HEADER TUBEINSIGHT AI + THANH TRẠNG THÁI PIPELINE 4 BƯỚC
 # ==============================================================================
 analysis = st.session_state.get("analysis")
+p_cls = "pipe-done" if analysis else "pipe-idle"
+cmt_stat = f"✅ {analysis['score_res']['total_comments']:,} bình luận sạch đã phân tích" if analysis else "⚡ Sẵn sàng phân tích"
 
+st.markdown(f"""
+<div class="ti-header">
+    <div class="ti-header-top">
+        <div class="ti-brand">
+            <div class="ti-logo">✨</div>
+            <div>
+                <div>
+                    <span class="ti-title">TubeInsight AI</span>
+                    <span class="ti-badge">RAG + PhoBERT V3 + Model 4 {m4_ver}</span>
+                </div>
+                <p class="ti-sub">Phân tích đa chiều nội dung, cảm xúc cộng đồng & chiến lược sáng tạo YouTube</p>
+            </div>
+        </div>
+        <span class="ti-stat-pill">{cmt_stat}</span>
+    </div>
+    <div class="ti-pipeline">
+        <div class="ti-steps">
+            <span class="pipe-pill {p_cls}">🗄️ 1. Data & NLP Preprocessing</span>
+            <span class="pipe-arrow">→</span>
+            <span class="pipe-pill {p_cls}">🤖 2. PhoBERT V3 Sentiment</span>
+            <span class="pipe-arrow">→</span>
+            <span class="pipe-pill {p_cls}">🎯 3. Model 4 {m4_ver} ({m4_name})</span>
+            <span class="pipe-arrow">→</span>
+            <span class="pipe-pill {p_cls}">✨ 4. Dual-Retrieval RAG Ready</span>
+        </div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+# ==============================================================================
+# NỘI DUNG CHÍNH — LAYOUT 2 CỘT (4/12 TRÁI: VIDEO & CHỈ SỐ | 8/12 PHẢI: TABS)
+# ==============================================================================
 if analysis:
     meta = analysis["video_meta"]
     c_df = analysis["comments_df"]
@@ -648,348 +756,377 @@ if analysis:
     summary = analysis["summary_res"]
     strategy = analysis["strategy_res"]
     dist = score["distribution"]
+    avg_conf = float(c_df["confidence"].mean() * 100) if "confidence" in c_df.columns else 0.0
 
-    # 1. KPI STRIP (4 thẻ chỉ số tổng quan)
-    k1, k2, k3, k4 = st.columns(4)
-    k1.markdown(f"""
-    <div class="kpi-card kpi-score">
-        <div class="kpi-label">Chỉ số Dư luận (S_video)</div>
-        <div class="kpi-value">{score['s_video']:+.4f}</div>
-        <div class="kpi-sub">Ngưỡng phán đoán τ = ±{tau}</div>
-    </div>
-    """, unsafe_allow_html=True)
-    k2.markdown(f"""
-    <div class="kpi-card kpi-neu">
-        <div class="kpi-label">Tổng bình luận phân tích</div>
-        <div class="kpi-value">{score['total_comments']:,}</div>
-        <div class="kpi-sub">Tổng lượt thích: {score.get('total_likes', 0):,}</div>
-    </div>
-    """, unsafe_allow_html=True)
-    k3.markdown(f"""
-    <div class="kpi-card kpi-pos">
-        <div class="kpi-label">Bình luận Tích cực</div>
-        <div class="kpi-value" style="color:#059669;">{dist['positive_pct']}%</div>
-        <div class="kpi-sub">{dist['positive_count']:,} bình luận khen / ủng hộ</div>
-    </div>
-    """, unsafe_allow_html=True)
-    k4.markdown(f"""
-    <div class="kpi-card kpi-neg">
-        <div class="kpi-label">Bình luận Tiêu cực</div>
-        <div class="kpi-value" style="color:#dc2626;">{dist['negative_pct']}%</div>
-        <div class="kpi-sub">{dist['negative_count']:,} bình luận chê / góp ý</div>
-    </div>
-    """, unsafe_allow_html=True)
+    col_left, col_right = st.columns([4.2, 7.8], gap="large")
 
-    st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
-
-    # 2. VIDEO PLAYER + VERDICT & DONUT CHART
-    col_vid, col_verdict = st.columns([1.08, 1.15], gap="large")
-    with col_vid:
-        st.markdown(f"#### {meta.get('title', 'Video YouTube')}")
+    # ------------------------------------------------------------------
+    # CỘT TRÁI (4/12): VIDEO PLAYER + METADATA + CHỈ SỐ NLP PIPELINE
+    # ------------------------------------------------------------------
+    with col_left:
         vid_url = meta.get("video_url") or f"https://www.youtube.com/watch?v={analysis['video_id']}"
         st.video(vid_url)
+
         has_tr_chip = "📝 Có phụ đề" if summary.get("has_transcript") else "📄 Tóm tắt dự phòng"
         st.markdown(f"""
-        <div class="meta-row">
-            <span class="meta-chip">📺 {html.escape(str(meta.get('channel_title', 'N/A'))[:28])}</span>
-            <span class="meta-chip">🏷️ {html.escape(str(meta.get('topic', 'N/A')))}</span>
-            <span class="meta-chip">{has_tr_chip}</span>
+        <div class="ti-card" style="margin-top:0.75rem;">
+            <div style="font-weight:800; font-size:0.98rem; color:#0f172a; line-height:1.4;">
+                {html.escape(str(meta.get('title', 'Video YouTube')))}
+            </div>
+            <div class="chip-row">
+                <span class="meta-chip">📺 {html.escape(str(meta.get('channel_title', 'N/A'))[:26])}</span>
+                <span class="meta-chip">🏷️ {html.escape(str(meta.get('topic', 'N/A')))}</span>
+                <span class="meta-chip">{has_tr_chip}</span>
+            </div>
         </div>
         """, unsafe_allow_html=True)
 
-    with col_verdict:
-        st.markdown("#### 🎯 Kết luận Dư luận (Model 1 — PhoBERT V3)")
         box_cls = "verdict-pos" if score["color"] == "green" else ("verdict-neg" if score["color"] == "red" else "verdict-mix")
         st.markdown(f"""
         <div class="verdict-box {box_cls}">
             <div>
                 <div class="verdict-title">{score['icon']} {score['verdict']}</div>
-                <div class="verdict-meta">Trung tính: <b>{dist['neutral_pct']}%</b> ({dist['neutral_count']} cmt) · Có trọng số theo lượt like</div>
+                <div class="verdict-sub">Ngưỡng τ = ±{tau} · Có trọng số lượt like</div>
             </div>
-            <div class="verdict-badge">{score['s_video']:+.3f}</div>
+            <div class="verdict-score">{score['s_video']:+.3f}</div>
         </div>
         """, unsafe_allow_html=True)
 
-        fig = go.Figure(data=[go.Pie(
-            labels=["Tích cực", "Tiêu cực", "Trung tính"],
-            values=[dist["positive_count"], dist["negative_count"], dist["neutral_count"]],
-            hole=0.60,
-            marker=dict(colors=["#10b981", "#ef4444", "#94a3b8"], line=dict(color="#ffffff", width=2)),
-            textinfo="percent",
-            textfont=dict(size=13, family="Plus Jakarta Sans"),
-            hovertemplate="<b>%{label}</b><br>Số lượng: %{value} cmt (%{percent})<extra></extra>",
-        )])
-        fig.update_layout(
-            height=275,
-            margin=dict(t=12, b=28, l=10, r=10),
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            legend=dict(orientation="h", yanchor="bottom", y=-0.16, xanchor="center", x=0.5),
-            annotations=[dict(
-                text=f"<b>{score['total_comments']}</b><br><span style='font-size:11px;color:#64748b'>bình luận</span>",
-                x=0.5, y=0.5, font_size=18, showarrow=False, font_color="#0f172a"
-            )],
-        )
-        st.plotly_chart(fig, use_container_width=True)
+        st.markdown(f"""
+        <div class="ti-card-sky">
+            <div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:#075985;">
+                ⚙️ Chỉ số NLP & RAG Pipeline
+            </div>
+            <div class="ti-mini-grid">
+                <div class="ti-mini-box">
+                    <div class="ti-mini-label">Độ tin cậy PhoBERT V3</div>
+                    <div class="ti-mini-val">{avg_conf:.1f}%</div>
+                </div>
+                <div class="ti-mini-box">
+                    <div class="ti-mini-label">Bình luận đã xử lý</div>
+                    <div class="ti-mini-val" style="color:#0891b2;">{score['total_comments']:,}</div>
+                </div>
+                <div class="ti-mini-box">
+                    <div class="ti-mini-label">Tích cực / Tiêu cực</div>
+                    <div class="ti-mini-val" style="font-size:0.98rem;">{dist['positive_pct']}% / {dist['negative_pct']}%</div>
+                </div>
+                <div class="ti-mini-box">
+                    <div class="ti-mini-label">Tổng lượt thích</div>
+                    <div class="ti-mini-val" style="color:#0284c7;">{score.get('total_likes', 0):,}</div>
+                </div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
 
-    st.markdown("<div style='height: 0.6rem;'></div>", unsafe_allow_html=True)
+    # ------------------------------------------------------------------
+    # CỘT PHẢI (8/12): 5 TABS CHỨC NĂNG
+    # ------------------------------------------------------------------
+    with col_right:
+        tab1, tab2, tab3, tab4, tab5 = st.tabs([
+            "📊 1. Dashboard",
+            "📝 2. Tóm tắt & Cộng đồng",
+            "🎯 3. Chiến lược (Model 4)",
+            "💬 4. Trợ lý AI (RAG)",
+            "🧪 5. Test PhoBERT",
+        ])
 
-    # 3. 5 TABS CHỨC NĂNG
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "📊 Chi tiết Cảm xúc",
-        "📝 Tóm tắt Video",
-        "🎯 Chiến lược (Model 4 V2)",
-        "🤖 Chatbot RAG",
-        "🧪 Test PhoBERT Live",
-    ])
-
-    # --- TAB 1: CHI TIẾT CẢM XÚC ---
-    with tab1:
-        c_pos, c_neg = st.columns(2, gap="medium")
-        with c_pos:
-            st.markdown("##### 🟢 Top Bình luận Tích cực ảnh hưởng nhất")
-            top_pos = score.get("top_positive_comments", [])
-            if top_pos:
-                for item in top_pos:
-                    safe_txt = html.escape(str(item["text_normalized"]))
-                    st.markdown(f"""
-                    <div class="comment-card card-pos">
-                        <div class="cmt-meta">
-                            <span style="color:#059669;">Tích cực</span>
-                            <span class="like-pill-pos">👍 {int(item['like_count']):,} likes</span>
-                        </div>
-                        {safe_txt}
-                    </div>
-                    """, unsafe_allow_html=True)
-            else:
-                st.caption("Không có bình luận tích cực nổi bật.")
-
-        with c_neg:
-            st.markdown("##### 🔴 Top Bình luận Tiêu cực ảnh hưởng nhất")
-            top_neg = score.get("top_negative_comments", [])
-            if top_neg:
-                for item in top_neg:
-                    safe_txt = html.escape(str(item["text_normalized"]))
-                    st.markdown(f"""
-                    <div class="comment-card card-neg">
-                        <div class="cmt-meta">
-                            <span style="color:#dc2626;">Tiêu cực</span>
-                            <span class="like-pill-neg">👎 {int(item['like_count']):,} likes</span>
-                        </div>
-                        {safe_txt}
-                    </div>
-                    """, unsafe_allow_html=True)
-            else:
-                st.caption("Không có bình luận tiêu cực nổi bật.")
-
-        st.markdown("##### 📋 Danh sách toàn bộ bình luận đã chấm điểm")
-        filter_sent = st.multiselect(
-            "Lọc theo nhãn PhoBERT:",
-            ["Tích cực", "Tiêu cực", "Trung tính"],
-            default=["Tích cực", "Tiêu cực", "Trung tính"],
-        )
-        show_df = c_df[c_df["sentiment_label"].isin(filter_sent)][
-            ["sentiment_label", "confidence", "like_count", "text_normalized"]
-        ].sort_values(by="like_count", ascending=False).copy()
-        show_df["confidence"] = (show_df["confidence"] * 100).round(2).astype(str) + "%"
-        show_df.columns = ["Nhãn PhoBERT", "Độ tin cậy", "Lượt Like", "Nội dung bình luận"]
-        st.dataframe(show_df, use_container_width=True, height=340, hide_index=True)
-
-    # --- TAB 2: TÓM TẮT VIDEO ---
-    with tab2:
-        st.markdown("##### 📝 Bản Tóm tắt Nội dung Video (Module 2)")
-        if summary.get("has_transcript"):
-            src_note = "kho phụ đề offline" if summary.get("source") == "offline_dataset" else "YouTube Transcript API"
-            st.success(f"✅ Đã trích xuất **{summary.get('transcript_lines_count', 0)} dòng phụ đề** kèm mốc thời gian từ {src_note}.")
-            st.markdown(f"<div class='summary-box'>{summary.get('summary', '')}</div>", unsafe_allow_html=True)
-            with st.expander(f"📄 Xem toàn bộ phụ đề gốc ({summary.get('transcript_lines_count', 0)} dòng)"):
-                st.text(summary.get("formatted_transcript", ""))
-        else:
-            st.warning(f"⚠️ Không kéo được phụ đề tự động: {summary.get('error_reason', '')}")
-            if summary.get("is_fallback_summary"):
-                st.info("💡 **Bản tóm tắt dự phòng (từ Tiêu đề + Mô tả + Bình luận):**")
-                st.markdown(f"<div class='summary-box'>{summary.get('summary', '')}</div>", unsafe_allow_html=True)
-            manual_tr = st.text_area("Hoặc dán phụ đề thủ công vào đây:", height=120, key="manual_tr")
-            if st.button("✨ Tóm tắt phụ đề vừa dán", key="btn_man_sum", type="primary") and manual_tr.strip():
-                with st.spinner("⏳ Đang tóm tắt..."):
-                    man_sum = summarize_with_gemini(manual_tr, api_key=gemini_key)
-                st.markdown(f"<div class='summary-box'>{man_sum}</div>", unsafe_allow_html=True)
-                st.session_state["analysis"]["summary_res"]["summary"] = man_sum
-
-    # --- TAB 3: CHIẾN LƯỢC (MODEL 4 V2) ---
-    with tab3:
-        st.markdown(f"##### 🎯 Đề xuất Chiến lược Video Tiếp theo — Model 4 {m4_ver} (`{m4_name}`)")
-        ml_preds = strategy.get("ml_strategy_predictions", [])
-        if ml_preds:
-            st.caption("Dự đoán xác suất đa nhãn trực tiếp từ mô hình tự huấn luyện trên 1.636 video / 231K bình luận (2 nhánh TF-IDF NEG/POS tách từ tiếng Việt).")
-            # Lưới 2x2 thẻ chiến lược
-            for i in range(0, len(ml_preds), 2):
-                cols = st.columns(2, gap="medium")
-                for col, p in zip(cols, ml_preds[i : i + 2]):
-                    is_rec = p["recommended"]
-                    card_cls = "strat-card strat-rec" if is_rec else "strat-card"
-                    badge_html = '<span class="badge-rec">NÊN ƯU TIÊN</span>' if is_rec else '<span class="badge-low">Chưa cần ưu tiên</span>'
-                    fill_cls = "bar-fill-rec" if is_rec else "bar-fill-low"
-                    pct_w = max(2, min(100, int(round(p["probability"]))))
-                    col.markdown(f"""
-                    <div class="{card_cls}">
-                        <div class="strat-header">
-                            <span class="strat-name">{html.escape(p['label_name'])}</span>
-                            {badge_html}
-                        </div>
-                        <div class="bar-track"><div class="{fill_cls}" style="width:{pct_w}%;"></div></div>
-                        <div class="strat-nums">
-                            <span>Xác suất dự đoán: <b>{p['probability']}%</b></span>
-                            <span>Ngưỡng kích hoạt: {p['threshold_pct']}%</span>
-                        </div>
-                    </div>
-                    """, unsafe_allow_html=True)
-        else:
-            for adv in strategy.get("rule_based_recommendations", []):
-                st.info(adv)
-
-        if strategy.get("llm_strategic_suggestions"):
-            st.markdown("##### 🧠 Kế hoạch Hành động Chi tiết (LLM Advisor)")
-            st.markdown(f"<div class='summary-box'>{strategy['llm_strategic_suggestions']}</div>", unsafe_allow_html=True)
-
-        st.markdown("<div style='height: 0.7rem;'></div>", unsafe_allow_html=True)
-        col_p, col_n = st.columns(2, gap="medium")
-        with col_p:
-            st.markdown("##### 🌟 Top Cụm từ được Khen nhiều nhất")
-            praised = strategy.get("top_praised_aspects", [])
-            if praised:
-                fig_p = px.bar(
-                    pd.DataFrame(praised), x="importance_score", y="phrase",
-                    orientation="h", color_discrete_sequence=["#10b981"],
+        # --- TAB 1: DASHBOARD PHÂN TÍCH CẢM XÚC, WORDCLOUD & TIỀN XỬ LÝ ---
+        with tab1:
+            g1, g2 = st.columns([5.2, 6.8], gap="medium")
+            with g1:
+                st.markdown("**Tỷ lệ Cảm xúc Cộng đồng**  \n<span style='font-size:0.78rem;color:#64748b;'>Phân loại bởi PhoBERT V3 (2-Stage Fine-tuning)</span>", unsafe_allow_html=True)
+                fig_pie = go.Figure(data=[go.Pie(
+                    labels=["Tích cực", "Tiêu cực", "Trung tính"],
+                    values=[dist["positive_count"], dist["negative_count"], dist["neutral_count"]],
+                    hole=0.60,
+                    marker=dict(colors=["#38bdf8", "#fb7185", "#94a3b8"], line=dict(color="#ffffff", width=2.5)),
+                    textinfo="percent",
+                    hovertemplate="<b>%{label}</b><br>%{value:,} bình luận (%{percent})<extra></extra>",
+                )])
+                fig_pie.update_layout(
+                    height=240,
+                    margin=dict(t=10, b=24, l=5, r=5),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    legend=dict(orientation="h", y=-0.15, x=0.5, xanchor="center"),
+                    annotations=[dict(text=f"<b>{dist['positive_pct']}%</b><br><span style='font-size:10px;color:#64748b'>Tích cực</span>", x=0.5, y=0.5, font_size=16, showarrow=False)],
                 )
-                fig_p.update_layout(
-                    height=260, yaxis=dict(autorange="reversed", title=""),
-                    xaxis=dict(title="Trọng số TF-IDF"), margin=dict(t=8, b=8, l=8, r=8),
-                    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                )
-                st.plotly_chart(fig_p, use_container_width=True)
-            else:
-                st.caption("Chưa đủ cụm từ nổi bật.")
-        with col_n:
-            st.markdown("##### ⚠️ Top Cụm từ bị Chê nhiều nhất")
-            criticized = strategy.get("top_criticized_aspects", [])
-            if criticized:
-                fig_n = px.bar(
-                    pd.DataFrame(criticized), x="importance_score", y="phrase",
-                    orientation="h", color_discrete_sequence=["#ef4444"],
-                )
-                fig_n.update_layout(
-                    height=260, yaxis=dict(autorange="reversed", title=""),
-                    xaxis=dict(title="Trọng số TF-IDF"), margin=dict(t=8, b=8, l=8, r=8),
-                    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                )
-                st.plotly_chart(fig_n, use_container_width=True)
-            else:
-                st.caption("Chưa đủ cụm từ nổi bật.")
+                st.plotly_chart(fig_pie, use_container_width=True)
 
-    # --- TAB 4: CHATBOT RAG ---
-    with tab4:
-        st.markdown("##### 🤖 Chatbot RAG Hỏi Đáp Video & Dư luận (Dual-Retrieval)")
-        st.caption("Tự động định tuyến câu hỏi sang Nội dung Video hoặc Bình luận Khen/Chê nhiều lượt thích nhất để trả lời có dẫn chứng.")
-        q_cols = st.columns(3)
-        quick_q = None
-        if q_cols[0].button("👎 Khán giả chê điều gì nhiều nhất?", use_container_width=True):
-            quick_q = "Khán giả chê điều gì nhiều nhất trong video này?"
-        if q_cols[1].button("👍 Khán giả khen điểm nào nhất?", use_container_width=True):
-            quick_q = "Khán giả khen và thích điều gì nhất ở video này?"
-        if q_cols[2].button("📝 Tóm lược ý chính video?", use_container_width=True):
-            quick_q = "Video này nói về những nội dung chính gì?"
-
-        for msg in st.session_state.get("chat_history", []):
-            with st.chat_message(msg["role"]):
-                st.markdown(msg["content"])
-                if msg.get("context"):
-                    with st.expander(f"🔎 Ngữ cảnh RAG trích xuất (Intent: `{msg['intent']}`)"):
-                        st.markdown(msg["context"])
-
-        user_q = st.chat_input("Hỏi bất cứ điều gì về nội dung video hoặc dư luận khán giả...")
-        final_q = quick_q or user_q
-        if final_q:
-            st.session_state["chat_history"].append({"role": "user", "content": final_q})
-            bot = VideoRAGChatbot(api_key=gemini_key)
-            with st.spinner("🤖 RAG đang truy xuất & tổng hợp câu trả lời..."):
-                rag_res = bot.answer_question(final_q, comments_df=c_df, video_summary=summary.get("summary", ""))
-            st.session_state["chat_history"].append({
-                "role": "assistant",
-                "content": rag_res["answer"],
-                "intent": rag_res["intent"],
-                "context": rag_res["context"],
-            })
-            st.rerun()
-
-    # --- TAB 5: TEST PHOBERT LIVE ---
-    with tab5:
-        st.markdown("##### 🧪 Kiểm thử Trực tiếp Mô hình PhoBERT V3")
-        test_input = st.text_area(
-            "Nhập một bình luận tiếng Việt bất kỳ:",
-            "Tưởng chủ đề này khô khan ai ngờ xem cuốn không chê vào đâu được",
-            height=90,
-        )
-        if st.button("🔍 Dự đoán ngay", key="btn_test_single", type="primary") and predictor and test_input.strip():
-            res = predictor.predict_single(test_input)
-            c1, c2 = st.columns([1, 1.4], gap="large")
-            with c1:
-                st.success(f"**Kết quả:** `{res['label']}`  \nĐộ tin cậy: **`{res['confidence']*100:.2f}%`**")
-                st.caption(f"Sau tiền xử lý: `{res['processed_text']}`")
-            with c2:
-                prob_df = pd.DataFrame({
-                    "Cảm xúc": list(res["probs"].keys()),
-                    "Xác suất (%)": [round(v * 100, 2) for v in res["probs"].values()],
+            with g2:
+                st.markdown("**Phân bố Số lượng & Sức nặng Lượt thích**  \n<span style='font-size:0.78rem;color:#64748b;'>So sánh số bình luận giữa 3 nhóm cảm xúc</span>", unsafe_allow_html=True)
+                bar_df = pd.DataFrame({
+                    "Cảm xúc": ["Tích cực", "Tiêu cực", "Trung tính"],
+                    "Số bình luận": [dist["positive_count"], dist["negative_count"], dist["neutral_count"]],
                 })
-                fig_prob = px.bar(
-                    prob_df, x="Cảm xúc", y="Xác suất (%)", text="Xác suất (%)", color="Cảm xúc",
-                    color_discrete_map={"Tích cực": "#10b981", "Tiêu cực": "#ef4444", "Trung tính": "#94a3b8"},
+                fig_bar = px.bar(
+                    bar_df, x="Cảm xúc", y="Số bình luận", text="Số bình luận", color="Cảm xúc",
+                    color_discrete_map={"Tích cực": "#38bdf8", "Tiêu cực": "#fb7185", "Trung tính": "#94a3b8"},
                 )
-                fig_prob.update_layout(height=250, yaxis_range=[0, 108], showlegend=False, margin=dict(t=10, b=10))
-                st.plotly_chart(fig_prob, use_container_width=True)
+                fig_bar.update_layout(
+                    height=240, showlegend=False, margin=dict(t=15, b=10, l=10, r=10),
+                    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                    xaxis_title="", yaxis_title="Số lượng",
+                )
+                fig_bar.update_traces(textposition="outside", marker_line_width=0)
+                st.plotly_chart(fig_bar, use_container_width=True)
+
+            # WordCloud Cụm từ khóa nổi bật (NLP Pills)
+            praised_kw = strategy.get("top_praised_aspects", [])
+            criticized_kw = strategy.get("top_criticized_aspects", [])
+            if praised_kw or criticized_kw:
+                st.markdown("**# Cụm Từ Khóa Nổi Bật (WordCloud NLP — TF-IDF N-grams)**")
+                pills_html = []
+                for idx, kw in enumerate(praised_kw[:6]):
+                    sz = "wc-lg" if idx < 2 else ("wc-md" if idx < 4 else "wc-sm")
+                    pills_html.append(f'<span class="wc-pill wc-pos {sz}">#{html.escape(kw["phrase"])}</span>')
+                for idx, kw in enumerate(criticized_kw[:6]):
+                    sz = "wc-lg" if idx < 2 else ("wc-md" if idx < 4 else "wc-sm")
+                    pills_html.append(f'<span class="wc-pill wc-neg {sz}">#{html.escape(kw["phrase"])}</span>')
+                st.markdown(f'<div class="wc-wrap">{"".join(pills_html)}</div>', unsafe_allow_html=True)
+
+            st.markdown("<div style='height:0.85rem;'></div>", unsafe_allow_html=True)
+
+            # Bình luận sau tiền xử lý & gán nhãn PhoBERT (Raw + NLP Normalized)
+            st.markdown("**Dữ liệu Bình luận Sau Tiền xử lý & Gán nhãn PhoBERT V3**")
+            flt_sent = st.radio(
+                "Lọc nhãn:",
+                ["Tất cả", "Tích cực", "Tiêu cực", "Trung tính"],
+                horizontal=True,
+                label_visibility="collapsed",
+            )
+            sub_c = c_df if flt_sent == "Tất cả" else c_df[c_df["sentiment_label"] == flt_sent]
+            sub_c = sub_c.sort_values(by=["like_count", "confidence"], ascending=[False, False])
+
+            for _, r in sub_c.head(6).iterrows():
+                lbl = r["sentiment_label"]
+                conf = float(r["confidence"])
+                raw_txt = str(r["text_normalized"])
+                norm_txt = preprocess_for_phobert(raw_txt) or raw_txt
+                s_cls = "s-pos" if lbl == "Tích cực" else ("s-neg" if lbl == "Tiêu cực" else "s-neu")
+                s_en = "POSITIVE" if lbl == "Tích cực" else ("NEGATIVE" if lbl == "Tiêu cực" else "NEUTRAL")
+                author = str(r.get("author", "Khán giả")) if pd.notna(r.get("author", None)) else "Khán giả"
+                likes = int(r.get("like_count", 0)) if pd.notna(r.get("like_count", 0)) else 0
+                st.markdown(f"""
+                <div class="cmt-card">
+                    <div class="cmt-top">
+                        <div>
+                            <span style="font-weight:700;font-size:0.78rem;color:#334155;margin-right:0.45rem;">{html.escape(author)}</span>
+                            <span class="s-badge {s_cls}">{s_en} ({conf:.2f})</span>
+                        </div>
+                        <span style="font-size:0.76rem;color:#0284c7;font-weight:600;">👍 {likes:,} likes</span>
+                    </div>
+                    <p class="cmt-raw">{html.escape(raw_txt)}</p>
+                    <div class="cmt-norm"><b>NLP Normalized:</b> {html.escape(norm_txt)}</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with st.expander(f"📋 Xem toàn bộ bảng dữ liệu ({len(sub_c):,} bình luận)"):
+                show_df = sub_c[["sentiment_label", "confidence", "like_count", "text_normalized"]].copy()
+                show_df["confidence"] = (show_df["confidence"] * 100).round(2).astype(str) + "%"
+                show_df.columns = ["Nhãn PhoBERT", "Độ tin cậy", "Lượt Like", "Nội dung bình luận"]
+                st.dataframe(show_df, use_container_width=True, height=300, hide_index=True)
+
+        # --- TAB 2: TÓM TẮT DUAL-STREAM (CỘNG ĐỒNG & PHỤ ĐỀ VIDEO) ---
+        with tab2:
+            c_pr, c_cp = st.columns(2, gap="medium")
+            with c_pr:
+                quotes_pos = "".join(
+                    f"<div class='inner-quote inner-quote-pos'><b>👍 {int(it['like_count']):,} likes</b><br>{html.escape(str(it['text_normalized']))}</div>"
+                    for it in score.get("top_positive_comments", [])
+                ) or "<div class='inner-quote inner-quote-pos'>Chưa có bình luận tích cực nổi bật.</div>"
+                st.markdown(f"""
+                <div class="praise-box">
+                    <div style="font-weight:800; color:#065f46; font-size:0.98rem; margin-bottom:0.2rem;">👍 Điểm Hài Lòng & Khen Ngợi</div>
+                    <div style="font-size:0.76rem; color:#047857; margin-bottom:0.8rem;">Tổng hợp từ {dist['positive_count']:,} bình luận tích cực</div>
+                    {quotes_pos}
+                </div>
+                """, unsafe_allow_html=True)
+
+            with c_cp:
+                quotes_neg = "".join(
+                    f"<div class='inner-quote inner-quote-neg'><b>👎 {int(it['like_count']):,} likes</b><br>{html.escape(str(it['text_normalized']))}</div>"
+                    for it in score.get("top_negative_comments", [])
+                ) or "<div class='inner-quote inner-quote-neg'>Không có bình luận phàn nàn nổi bật.</div>"
+                st.markdown(f"""
+                <div class="complaint-box">
+                    <div style="font-weight:800; color:#9f1239; font-size:0.98rem; margin-bottom:0.2rem;">👎 Điểm Phàn Nàn & Hạn Chế</div>
+                    <div style="font-size:0.76rem; color:#be123c; margin-bottom:0.8rem;">Tổng hợp từ {dist['negative_count']:,} bình luận tiêu cực</div>
+                    {quotes_neg}
+                </div>
+                """, unsafe_allow_html=True)
+
+            st.markdown("<div style='height:0.9rem;'></div>", unsafe_allow_html=True)
+            st.markdown("**🕒 Tóm tắt Nội dung Video theo Mốc Thời Gian (Module 2)**")
+            if summary.get("has_transcript"):
+                src_note = "kho phụ đề offline" if summary.get("source") == "offline_dataset" else "YouTube Transcript API"
+                st.success(f"✅ Đã đọc **{summary.get('transcript_lines_count', 0)} dòng phụ đề** từ {src_note}.")
+                st.markdown(f"<div class='ti-card'><div class='timeline-box'>{summary.get('summary', '')}</div></div>", unsafe_allow_html=True)
+                with st.expander(f"📄 Xem phụ đề gốc ({summary.get('transcript_lines_count', 0)} dòng)"):
+                    st.text(summary.get("formatted_transcript", ""))
+            else:
+                st.warning(f"⚠️ Không kéo được phụ đề tự động: {summary.get('error_reason', '')}")
+                if summary.get("is_fallback_summary"):
+                    st.info("💡 **Bản tóm tắt dự phòng (từ Tiêu đề + Mô tả + Bình luận):**")
+                    st.markdown(f"<div class='ti-card'>{summary.get('summary', '')}</div>", unsafe_allow_html=True)
+                manual_tr = st.text_area("Hoặc dán phụ đề thủ công vào đây:", height=110, key="manual_tr")
+                if st.button("✨ Tóm tắt phụ đề vừa dán", key="btn_man_sum", type="primary") and manual_tr.strip():
+                    with st.spinner("⏳ Đang tóm tắt..."):
+                        man_sum = summarize_with_gemini(manual_tr, api_key=gemini_key)
+                    st.markdown(f"<div class='ti-card'>{man_sum}</div>", unsafe_allow_html=True)
+                    st.session_state["analysis"]["summary_res"]["summary"] = man_sum
+
+        # --- TAB 3: CHIẾN LƯỢC (MODEL 4 V2) ---
+        with tab3:
+            st.markdown(f"**🎯 Đề xuất Chiến lược Video Tiếp theo — Model 4 {m4_ver} (`{m4_name}`)**")
+            st.caption("Mô hình phân loại đa nhãn tự huấn luyện trên 1.636 video / 231K bình luận (2 nhánh TF-IDF NEG/POS tách từ tiếng Việt).")
+            ml_preds = strategy.get("ml_strategy_predictions", [])
+            if ml_preds:
+                for i in range(0, len(ml_preds), 2):
+                    cols = st.columns(2, gap="medium")
+                    for col, p in zip(cols, ml_preds[i : i + 2]):
+                        is_rec = p["recommended"]
+                        c_cls = "strat-card strat-rec" if is_rec else "strat-card"
+                        b_html = '<span class="b-rec">NÊN ƯU TIÊN</span>' if is_rec else '<span class="b-low">Chưa cần ưu tiên</span>'
+                        f_cls = "bar-rec" if is_rec else "bar-low"
+                        pct_w = max(2, min(100, int(round(p["probability"]))))
+                        col.markdown(f"""
+                        <div class="{c_cls}">
+                            <div class="strat-head">
+                                <span class="strat-name">{html.escape(p['label_name'])}</span>
+                                {b_html}
+                            </div>
+                            <div class="bar-track"><div class="{f_cls}" style="width:{pct_w}%;"></div></div>
+                            <div class="strat-nums">
+                                <span>Xác suất: <b>{p['probability']}%</b></span>
+                                <span>Ngưỡng kích hoạt: {p['threshold_pct']}%</span>
+                            </div>
+                        </div>
+                        """, unsafe_allow_html=True)
+            else:
+                for adv in strategy.get("rule_based_recommendations", []):
+                    st.info(adv)
+
+            if strategy.get("llm_strategic_suggestions"):
+                st.markdown("**🧠 Kế hoạch Hành động Chi tiết (LLM Advisor)**")
+                st.markdown(f"<div class='ti-card'>{strategy['llm_strategic_suggestions']}</div>", unsafe_allow_html=True)
+
+        # --- TAB 4: TRỢ LÝ HỎI ĐÁP AI (RAG) ---
+        with tab4:
+            llm_tag = f"{env_prov.upper()} • {env_model}" if env_key else "RAG Context Only"
+            st.markdown(f"""
+            <div class="rag-head">
+                <div>
+                    <div style="font-weight:800;font-size:0.95rem;color:#0f172a;">🤖 Trợ lý Hỏi đáp Chống Ảo Giác (Fact-Grounded RAG)</div>
+                    <div style="font-size:0.76rem;color:#64748b;">Truy xuất trực tiếp từ Bản tóm tắt & Bình luận đã gán nhãn PhoBERT</div>
+                </div>
+                <span class="ti-badge">{html.escape(llm_tag)}</span>
+            </div>
+            """, unsafe_allow_html=True)
+
+            q_cols = st.columns(3)
+            quick_q = None
+            if q_cols[0].button("👎 Khán giả phàn nàn gì nhất?", use_container_width=True):
+                quick_q = "Khán giả chê và phàn nàn điều gì nhiều nhất trong video này?"
+            if q_cols[1].button("👍 Cộng đồng khen điểm nào?", use_container_width=True):
+                quick_q = "Khán giả khen và thích điều gì nhất ở video này?"
+            if q_cols[2].button("📝 Tóm tắt nhanh ý chính?", use_container_width=True):
+                quick_q = "Tóm tắt nhanh những nội dung chính và điểm đáng chú ý của video này?"
+
+            for msg in st.session_state.get("chat_history", []):
+                with st.chat_message(msg["role"]):
+                    if msg.get("intent"):
+                        st.markdown(f"<span class='rag-meta-tag'>⚡ Routing Intent: {msg['intent']}</span>", unsafe_allow_html=True)
+                    st.markdown(msg["content"])
+                    if msg.get("context"):
+                        with st.expander("🔎 Nguồn trích dẫn xác thực (RAG Context)"):
+                            st.markdown(msg["context"])
+
+            user_q = st.chat_input("Đặt câu hỏi về nội dung video hoặc ý kiến khán giả...")
+            final_q = quick_q or user_q
+            if final_q:
+                st.session_state["chat_history"].append({"role": "user", "content": final_q})
+                bot = VideoRAGChatbot(api_key=gemini_key)
+                with st.spinner("🤖 RAG đang truy xuất ngữ cảnh & tổng hợp câu trả lời..."):
+                    rag_res = bot.answer_question(final_q, comments_df=c_df, video_summary=summary.get("summary", ""))
+                st.session_state["chat_history"].append({
+                    "role": "assistant",
+                    "content": rag_res["answer"],
+                    "intent": rag_res["intent"],
+                    "context": rag_res["context"],
+                })
+                st.rerun()
+
+        # --- TAB 5: TEST PHOBERT LIVE ---
+        with tab5:
+            st.markdown("**🧪 Kiểm thử Trực tiếp Mô hình PhoBERT V3**")
+            test_input = st.text_area(
+                "Nhập bình luận tiếng Việt bất kỳ:",
+                "Tưởng chủ đề này khô khan ai ngờ xem cuốn không chê vào đâu được ❤",
+                height=90,
+            )
+            if st.button("🔍 Dự đoán ngay", key="btn_test_single", type="primary") and predictor and test_input.strip():
+                res = predictor.predict_single(test_input)
+                c1, c2 = st.columns([1, 1.4], gap="medium")
+                with c1:
+                    st.markdown(f"""
+                    <div class="ti-card">
+                        <div class="ti-mini-label">Nhãn dự đoán</div>
+                        <div class="ti-mini-val" style="font-size:1.35rem;">{res['label']}</div>
+                        <div style="font-size:0.84rem;color:#475569;margin-top:0.25rem;">Độ tin cậy: <b>{res['confidence']*100:.2f}%</b></div>
+                        <div class="cmt-norm"><b>NLP Normalized:</b> {html.escape(res['processed_text'])}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c2:
+                    prob_df = pd.DataFrame({
+                        "Cảm xúc": list(res["probs"].keys()),
+                        "Xác suất (%)": [round(v * 100, 2) for v in res["probs"].values()],
+                    })
+                    fig_prob = px.bar(
+                        prob_df, x="Cảm xúc", y="Xác suất (%)", text="Xác suất (%)", color="Cảm xúc",
+                        color_discrete_map={"Tích cực": "#38bdf8", "Tiêu cực": "#fb7185", "Trung tính": "#94a3b8"},
+                    )
+                    fig_prob.update_layout(height=230, yaxis_range=[0, 110], showlegend=False, margin=dict(t=10, b=10), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+                    st.plotly_chart(fig_prob, use_container_width=True)
 
 # ==============================================================================
-# TRANG CHỜ (LANDING VIEW KHI CHƯA CHẠY PHÂN TÍCH)
+# TRANG CHỜ (LANDING VIEW)
 # ==============================================================================
 else:
-    st.markdown("#### ✨ Kiến trúc 4 Module NLP trong Hệ thống")
+    st.markdown("#### ✨ Bắt đầu bằng cách chọn Video ở thanh bên trái rồi bấm **🔍 Phân tích AI ngay**")
     f1, f2, f3, f4 = st.columns(4, gap="medium")
     f1.markdown("""
-    <div class="feat-card">
-        <div class="feat-icon" style="background:#eff6ff; color:#2563eb;">🤖</div>
-        <div class="feat-title">Model 1: PhoBERT V3</div>
-        <p class="feat-desc">Phân loại cảm xúc 3 lớp (POS/NEG/NEU) kèm chuẩn hóa teencode, emoji, phủ định kép và tính điểm dư luận <b>S_video</b>.</p>
+    <div class="ti-card">
+        <div style="font-size:1.4rem;margin-bottom:0.4rem;">🤖</div>
+        <div style="font-weight:800;color:#0369a1;margin-bottom:0.25rem;">1. PhoBERT V3</div>
+        <div style="font-size:0.82rem;color:#475569;line-height:1.5;">Phân tích cảm xúc 3 lớp, chuẩn hóa teencode/emoji/phủ định kép & tính điểm <b>S_video</b>.</div>
     </div>
     """, unsafe_allow_html=True)
     f2.markdown("""
-    <div class="feat-card">
-        <div class="feat-icon" style="background:#ecfdf5; color:#059669;">📝</div>
-        <div class="feat-title">Module 2: Tóm tắt Video</div>
-        <p class="feat-desc">Trích xuất phụ đề theo mốc thời gian <code>[MM:SS]</code> và tóm tắt thành Ý chính + Mốc quan trọng (có cơ chế Fallback).</p>
+    <div class="ti-card">
+        <div style="font-size:1.4rem;margin-bottom:0.4rem;">📝</div>
+        <div style="font-weight:800;color:#0891b2;margin-bottom:0.25rem;">2. Dual-Stream Summary</div>
+        <div style="font-size:0.82rem;color:#475569;line-height:1.5;">Tóm tắt phụ đề theo mốc <code>[MM:SS]</code> song song với tổng hợp điểm Hài lòng & Phàn nàn.</div>
     </div>
     """, unsafe_allow_html=True)
-    f3.markdown("""
-    <div class="feat-card">
-        <div class="feat-icon" style="background:#f5f3ff; color:#7c3aed;">💬</div>
-        <div class="feat-title">Module 3: RAG Chatbot</div>
-        <p class="feat-desc">Cơ chế Dual-Retrieval tự định tuyến truy vấn sang Nội dung Video hoặc Bình luận Khen/Chê nhiều like nhất.</p>
+    f3.markdown(f"""
+    <div class="ti-card">
+        <div style="font-size:1.4rem;margin-bottom:0.4rem;">🎯</div>
+        <div style="font-weight:800;color:#0284c7;margin-bottom:0.25rem;">3. Model 4 {m4_ver}</div>
+        <div style="font-size:0.82rem;color:#475569;line-height:1.5;">Phân loại đa nhãn (1.636 video / 231K cmt) đề xuất 4 nhóm chiến lược cải thiện video.</div>
     </div>
     """, unsafe_allow_html=True)
-    f4.markdown(f"""
-    <div class="feat-card">
-        <div class="feat-icon" style="background:#fef2f2; color:#dc2626;">🎯</div>
-        <div class="feat-title">Model 4 {m4_ver}: Chiến lược</div>
-        <p class="feat-desc">Phân loại đa nhãn tự huấn luyện trên 1.636 video / 231K bình luận, đề xuất 4 nhóm hành động cải thiện video tiếp theo.</p>
+    f4.markdown("""
+    <div class="ti-card">
+        <div style="font-size:1.4rem;margin-bottom:0.4rem;">💬</div>
+        <div style="font-weight:800;color:#0369a1;margin-bottom:0.25rem;">4. Fact-Grounded RAG</div>
+        <div style="font-size:0.82rem;color:#475569;line-height:1.5;">Chatbot hỏi đáp định tuyến tự động, trả lời chống ảo giác kèm trích dẫn bình luận thực tế.</div>
     </div>
     """, unsafe_allow_html=True)
 
-    st.markdown("<div style='height: 1.2rem;'></div>", unsafe_allow_html=True)
-
-    # Sandbox thử nhanh PhoBERT V3 ngay trên trang chủ
-    st.markdown("#### 🧪 Thử nhanh PhoBERT V3 (hoặc chọn Video ở thanh bên trái để phân tích đầy đủ)")
+    st.markdown("#### 🧪 Thử nhanh Tiền xử lý & PhoBERT V3 ngay tại đây")
     presets = {
         "👍 Khen thành ngữ": "Tưởng chủ đề này khô khan ai ngờ xem cuốn không chê vào đâu được ❤",
-        "👎 Chê kỹ thuật": "Nói dài dòng buồn ngủ, âm thanh rè quá nghe nhức đầu",
+        "👎 Chê kỹ thuật": "Màn hình hơi mờ khi ra ngoài trời nắng 😡, âm thanh rè ko ưng lắm",
         "😏 Châm biếm": "Giáo sư tiến sĩ phán như đúng rồi, xem xong unfollow luôn haha",
         "❓ Trung tính": "Cho mình hỏi bài nhạc nền đoạn 02:15 tên là gì vậy bạn?",
     }
@@ -1003,14 +1140,14 @@ else:
     home_text = st.text_input("Nhập bình luận cần kiểm thử:", value=st.session_state["home_sample"])
     if st.button("🔍 Phân tích nhanh", type="primary") and predictor and home_text.strip():
         res = predictor.predict_single(home_text)
-        c1, c2 = st.columns([1, 1.5], gap="large")
+        c1, c2 = st.columns([1, 1.4], gap="medium")
         with c1:
             st.markdown(f"""
-            <div class="studio-card">
-                <div class="kpi-label">Nhãn PhoBERT V3</div>
-                <div class="kpi-value">{res['label']}</div>
-                <div class="kpi-sub">Độ tin cậy: <b>{res['confidence']*100:.2f}%</b></div>
-                <div class="kpi-sub" style="margin-top:0.5rem;">Sau tiền xử lý: <code>{html.escape(res['processed_text'])}</code></div>
+            <div class="ti-card">
+                <div class="ti-mini-label">Nhãn PhoBERT V3</div>
+                <div class="ti-mini-val" style="font-size:1.35rem;">{res['label']}</div>
+                <div style="font-size:0.84rem;color:#475569;margin-top:0.25rem;">Độ tin cậy: <b>{res['confidence']*100:.2f}%</b></div>
+                <div class="cmt-norm"><b>NLP Normalized:</b> {html.escape(res['processed_text'])}</div>
             </div>
             """, unsafe_allow_html=True)
         with c2:
@@ -1020,7 +1157,7 @@ else:
             })
             fig_h = px.bar(
                 prob_df, x="Cảm xúc", y="Xác suất (%)", text="Xác suất (%)", color="Cảm xúc",
-                color_discrete_map={"Tích cực": "#10b981", "Tiêu cực": "#ef4444", "Trung tính": "#94a3b8"},
+                color_discrete_map={"Tích cực": "#38bdf8", "Tiêu cực": "#fb7185", "Trung tính": "#94a3b8"},
             )
-            fig_h.update_layout(height=220, yaxis_range=[0, 108], showlegend=False, margin=dict(t=8, b=8))
+            fig_h.update_layout(height=215, yaxis_range=[0, 110], showlegend=False, margin=dict(t=8, b=8), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig_h, use_container_width=True)
