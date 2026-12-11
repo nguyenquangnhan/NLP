@@ -1,0 +1,12 @@
+streamlit>=1.35.0
+torch>=2.2.0
+transformers>=4.40.0
+pyvi>=0.1.1
+pandas>=2.0.0
+scikit-learn>=1.4.0
+plotly>=5.20.0
+requests>=2.31.0
+youtube-transcript-api>=0.6.2
+youtube-comment-downloader>=0.1.76
+huggingface_hub>=0.23.0
+joblib>=1.3.0

@@ -1,0 +1,22 @@
+# Biến môi trường chứa API Key bí mật (TUYỆT ĐỐI KHÔNG PUSH)
+.env
+
+# Trọng số PhoBERT (~542MB vượt giới hạn 100MB GitHub - sẽ tự tải từ Hugging Face khi chạy)
+model/phobert_youtube_sentiment_v3/
+*.safetensors
+*.bin
+*.pt
+
+# Python cache & môi trường ảo
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Hệ điều hành & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
